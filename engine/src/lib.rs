@@ -29,6 +29,7 @@ pub mod pk_parameters;
 pub mod pk_params;
 pub mod redose;
 pub mod safety;
+pub mod usage;
 
 #[cfg(feature = "db")]
 pub mod db;

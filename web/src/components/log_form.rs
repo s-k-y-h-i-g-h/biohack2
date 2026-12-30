@@ -13,6 +13,8 @@ pub fn LogForm(catalog: Vec<CatalogItem>, on_save: Callback<LogEntry>) -> impl I
     let show_custom = RwSignal::new(false);
     let custom_name = RwSignal::new(String::new());
     let custom_category = RwSignal::new("Supplement".to_string());
+    // Optional subjective effect rating (1-5); 0 = not rated (PWJ-style).
+    let intensity = RwSignal::new(0u8);
 
     let filtered_catalog = move || {
         let q = search_query.get();
@@ -39,7 +41,7 @@ pub fn LogForm(catalog: Vec<CatalogItem>, on_save: Callback<LogEntry>) -> impl I
         loading.set(true);
         error.set(None);
 
-        let entry = if let Some(item) = selected_item.get() {
+        let mut entry = if let Some(item) = selected_item.get() {
             LogEntry {
                 id: uuid::Uuid::new_v4(),
                 user_id: "local-device".to_string(),
@@ -85,6 +87,11 @@ pub fn LogForm(catalog: Vec<CatalogItem>, on_save: Callback<LogEntry>) -> impl I
             return;
         };
 
+        // Attach the optional effect rating before the entry is persisted.
+        if intensity.get() > 0 {
+            engine::usage::set_intensity(&mut entry, intensity.get());
+        }
+
         // Call the callback (parent handles interaction checking)
         on_save.run(entry);
 
@@ -93,6 +100,7 @@ pub fn LogForm(catalog: Vec<CatalogItem>, on_save: Callback<LogEntry>) -> impl I
         quantity.set(String::new());
         unit.set(String::new());
         search_query.set(String::new());
+        intensity.set(0);
         set_timeout(
             move || {
                 success.set(false);
@@ -219,6 +227,33 @@ pub fn LogForm(catalog: Vec<CatalogItem>, on_save: Callback<LogEntry>) -> impl I
                             class="unit-input"
                             aria-label="Unit"
                         />
+                    </div>
+                    <div class="form-row intensity-row">
+                        <label>"Effect (optional):"</label>
+                        <div class="rating-control" role="group" aria-label="Effect rating, 1 to 5">
+                            {(1u8..=5)
+                                .map(|n| {
+                                    view! {
+                                        <button
+                                            type="button"
+                                            class=move || {
+                                                if intensity.get() >= n {
+                                                    "rating-dot rated"
+                                                } else {
+                                                    "rating-dot"
+                                                }
+                                            }
+                                            on:click=move |_| {
+                                                intensity.set(if intensity.get() == n { 0 } else { n });
+                                            }
+                                            aria-label=format!("Rate effect {} of 5", n)
+                                        >
+                                            {format!("{}", n)}
+                                        </button>
+                                    }
+                                })
+                                .collect_view()}
+                        </div>
                     </div>
                     <button
                         type="button"

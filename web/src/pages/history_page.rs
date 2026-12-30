@@ -253,6 +253,10 @@ pub fn HistoryPage() -> impl IntoView {
                                         };
                                         let is_vitals = matches!(entry, HistoryEntry::Vitals(_));
                                         let is_note = matches!(entry, HistoryEntry::Note(_));
+                                        let intensity = match &entry {
+                                            HistoryEntry::Log(e) => engine::usage::entry_intensity(e),
+                                            _ => None,
+                                        };
 
                                         view! {
                                             <div class=format!("entry-card{}{}",
@@ -272,6 +276,13 @@ pub fn HistoryPage() -> impl IntoView {
                                                     {move || note_text.clone().map(|n| {
                                                         view! {
                                                             <span class="entry-note">{n}</span>
+                                                        }
+                                                    })}
+                                                    {move || intensity.map(|r| {
+                                                        view! {
+                                                            <span class="entry-rating" title="Subjective effect rating">
+                                                                {format!("Effect {r}/5")}
+                                                            </span>
                                                         }
                                                     })}
                                                 </div>

@@ -1278,3 +1278,21 @@ nav::-webkit-scrollbar {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* ── Consumption patterns + effect rating (PWJ-inspired feature) ── */
+.intensity-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rating-control { display: inline-flex; gap: 5px; }
+.rating-dot {
+  width: 32px; height: 32px; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--bg-input);
+  color: var(--text-muted); cursor: pointer; font-size: .85rem;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.rating-dot.rated { background: var(--secondary); border-color: var(--secondary); color: var(--on-primary); }
+.rating-dot:hover { border-color: var(--secondary); }
+.entry-rating { color: var(--secondary); font-size: .8rem; margin-left: 8px; white-space: nowrap; }
+.usage-patterns { margin: 20px 0; }
+.usage-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.usage-table th, .usage-table td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); }
+.usage-table th { color: var(--text-muted); font-weight: 600; }
+.usage-table td { color: var(--text-primary); }

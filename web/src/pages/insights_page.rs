@@ -49,6 +49,24 @@ const FEED_METRICS: [Metric; 7] = [
     Metric::BpDiastolic,
 ];
 
+/// Humanised "days since" label for the usage table.
+fn humanize_days_ago(days: i64) -> String {
+    match days {
+        0 => "today".to_string(),
+        1 => "yesterday".to_string(),
+        n => format!("{n} days ago"),
+    }
+}
+
+/// Quantity formatting matching the history page's convention.
+fn fmt_qty(q: f64) -> String {
+    if q == q.trunc() {
+        format!("{}", q as i64)
+    } else {
+        format!("{q}")
+    }
+}
+
 #[component]
 pub fn InsightsPage() -> impl IntoView {
     let ctx = expect_context::<AppContext>();
@@ -86,6 +104,17 @@ pub fn InsightsPage() -> impl IntoView {
     let ledger = Signal::derive(move || {
         version.get(); // track
         get_insight_ledger()
+    });
+
+    // Consumption patterns (PWJ-style): per-substance usage stats over the
+    // log, recomputed on every data change. 30-day recency window.
+    let usage = Signal::derive(move || {
+        version.get(); // track
+        engine::usage::usage_patterns(
+            &get_log_entries().unwrap_or_default(),
+            chrono::Utc::now(),
+            30,
+        )
     });
 
     // D1 review, started from a candidate or a ledger re-test. One review
@@ -131,6 +160,75 @@ pub fn InsightsPage() -> impl IntoView {
                 "Sustained movements in what you recorded — descriptive, over your own data,
                  never a clinical conclusion."
             </p>
+            <section class="usage-patterns" aria-label="Consumption patterns">
+                <h3>"Consumption patterns"</h3>
+                <p class="insights-subtitle">
+                    "How often you dose each substance, when you last took it, and how it
+                    has felt — descriptive, over the last 30 days."
+                </p>
+                {move || {
+                    let patterns = usage.get();
+                    if patterns.is_empty() {
+                        view! {
+                            <p class="empty-state" role="status">
+                                "No doses logged yet. Log a supplement or action and its
+                                consumption pattern appears here."
+                            </p>
+                        }
+                        .into_any()
+                    } else {
+                        view! {
+                            <table class="usage-table">
+                                <thead>
+                                    <tr>
+                                        <th>"Substance"</th>
+                                        <th>"Last dose"</th>
+                                        <th>"Doses / 30 d"</th>
+                                        <th>"Per week"</th>
+                                        <th>"Avg dose"</th>
+                                        <th>"Avg effect"</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {patterns
+                                        .into_iter()
+                                        .map(|u| {
+                                            let last = humanize_days_ago(u.days_since_last);
+                                            let per_week = format!("{:.1}", u.doses_per_week);
+                                            let avg = u
+                                                .avg_quantity
+                                                .map(|q| {
+                                                    format!(
+                                                        "{} {}",
+                                                        fmt_qty(q),
+                                                        u.quantity_unit.as_deref().unwrap_or("")
+                                                    )
+                                                })
+                                                .unwrap_or_else(|| "—".to_string());
+                                            let eff = u
+                                                .avg_intensity
+                                                .map(|r| format!("{:.1} / 5", r))
+                                                .unwrap_or_else(|| "—".to_string());
+                                            let substance = u.substance.clone();
+                                            view! {
+                                                <tr>
+                                                    <td>{substance}</td>
+                                                    <td>{last}</td>
+                                                    <td>{u.doses_in_window}</td>
+                                                    <td>{per_week}</td>
+                                                    <td>{avg}</td>
+                                                    <td>{eff}</td>
+                                                </tr>
+                                            }
+                                        })
+                                        .collect::<Vec<_>>()}
+                                </tbody>
+                            </table>
+                        }
+                        .into_any()
+                    }
+                }}
+            </section>
             <Show
                 when=move || !insights.get().is_empty()
                 fallback=|| view! {
