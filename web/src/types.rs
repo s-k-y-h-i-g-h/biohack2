@@ -62,15 +62,14 @@ impl HistoryEntry {
                 .flatten()
                 .collect();
                 let mut detail = parts.join(" · ");
-                if let Some(s) = e
-                    .source
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                {
+                if let Some(s) = e.source.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
                     detail.push_str(&format!(" · from {}", s));
                 }
                 if detail.is_empty() {
+                    None
+                } else {
+                    Some(detail)
+                }
             }
             HistoryEntry::Note(e) => {
                 // Sidebar rows have no other clue to a note's content; show a
