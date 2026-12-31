@@ -223,3 +223,48 @@ async fn test_day_of_export_visible_in_vitals_under_30s(pool: DbPool) -> anyhow:
     );
     Ok(())
 }
+
+// ── T320: every ingested row carries its source label (SC-054) ──────────────
+
+#[sqlx::test]
+async fn test_ingested_rows_carry_source_label(pool: DbPool) -> anyhow::Result<()> {
+    migrate(&pool).await?;
+    // No registered source record: rows fall back to the raw source id.
+    let outcome = parse_generic_csv("watch-1", &fixture("ingest_sample.csv"), now());
+    let rep = engine::db::ingest_readings(&pool, "u1", &outcome.readings).await?;
+    assert_eq!(rep.ingested, 5);
+    let rows = engine::db::get_vitals_entries(&pool, &VitalsEntryFilter::default()).await?;
+    assert_eq!(rows.len(), 2);
+    for r in &rows {
+        assert_eq!(
+            r.source.as_deref(),
+            Some("watch-1"),
+            "unlabelled source falls back to the source id"
+        );
+    }
+
+    // A registered source with a device label: the label wins (FR-051).
+    let ts = now();
+    engine::db::upsert_ingest_sources(
+        &pool,
+        &[engine::ingest::IngestSource {
+            id: "garmin-1".to_string(),
+            kind: engine::ingest::SourceKind::File,
+            device_label: Some("Garmin Export".to_string()),
+            platform: None,
+            first_seen: ts,
+            last_seen: ts,
+        }],
+    )
+    .await?;
+    let outcome2 = parse_generic_csv("garmin-1", &fixture("ingest_sample.csv"), now());
+    engine::db::ingest_readings(&pool, "u1", &outcome2.readings).await?;
+    let rows2 = engine::db::get_vitals_entries(&pool, &VitalsEntryFilter::default()).await?;
+    assert_eq!(rows2.len(), 4, "second source adds its own rows (FR-056)");
+    let labelled = rows2
+        .iter()
+        .filter(|r| r.source.as_deref() == Some("Garmin Export"))
+        .count();
+    assert_eq!(labelled, 2, "labelled source rows carry the device label");
+    Ok(())
+}

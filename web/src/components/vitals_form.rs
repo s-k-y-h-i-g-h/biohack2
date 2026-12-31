@@ -110,6 +110,7 @@ pub fn VitalsForm(on_save: Callback<VitalsEntry>) -> impl IntoView {
             sleep_quality: None,
             custom_metrics: None,
             notes: None,
+            source: None,
         };
         on_save.run(entry);
 

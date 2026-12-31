@@ -337,6 +337,11 @@ pub struct VitalsEntry {
     pub sleep_quality: Option<SleepQuality>,
     pub custom_metrics: Option<serde_json::Value>,
     pub notes: Option<String>,
+    /// Source label for ingested rows (T320/SC-054): the ingest source's
+    /// device label, or the source id when no labelled source record
+    /// exists. `None` for manually recorded rows.
+    #[serde(default)]
+    pub source: Option<String>,
 }
 
 /// spec-003 T225 / FR-034: a user-configured therapeutic target for the

@@ -944,6 +944,12 @@ nav::-webkit-scrollbar {
   color: var(--text-muted);
 }
 
+.vital-source {
+  font-size: 11px;
+  color: var(--cat-vitals);
+  margin-left: 6px;
+}
+
 .note-text {
   font-size: 14px;
   white-space: pre-wrap;

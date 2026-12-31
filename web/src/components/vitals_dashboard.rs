@@ -37,6 +37,7 @@ pub fn VitalsDashboard(recent_vitals: Signal<Vec<VitalsEntry>>) -> impl IntoView
                         <div class="vitals-recent-list">
                             {recent.into_iter().map(|v| {
                                 let t = v.timestamp.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string();
+                                let src = v.source.clone().filter(|s| !s.trim().is_empty());
                                 let parts: Vec<String> = [
                                     v.bp_systolic.map(|x| format!("BP {}", x)),
                                     v.heart_rate.map(|x| format!("HR {}", x)),
@@ -49,6 +50,7 @@ pub fn VitalsDashboard(recent_vitals: Signal<Vec<VitalsEntry>>) -> impl IntoView
                                     <div class="vitals-recent-item">
                                         <span class="note-timestamp">{t}</span>
                                         <span>{summary}</span>
+                                        {src.map(|s| view! { <span class="vital-source">{s}</span> })}
                                     </div>
                                 }
                             }).collect_view()}

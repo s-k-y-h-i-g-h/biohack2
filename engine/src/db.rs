@@ -204,7 +204,8 @@ pub async fn migrate(pool: &DbPool) -> anyhow::Result<()> {
             hrv REAL,
             sleep_quality TEXT,
             custom_metrics TEXT,
-            notes TEXT
+            notes TEXT,
+            source TEXT
         )",
     )
     .execute(pool)
@@ -215,6 +216,18 @@ pub async fn migrate(pool: &DbPool) -> anyhow::Result<()> {
     )
     .execute(pool)
     .await?;
+    // T320 (SC-054): source label on vitals rows. The CREATE TABLE above
+    // carries it for fresh databases; this best-effort ALTER adds it to
+    // pre-T320 databases (error ignored when the column already exists).
+    let _ = sqlx::query("ALTER TABLE vitals_entries ADD COLUMN source TEXT")
+        .execute(pool)
+        .await;
+    // One-time backfill: label rows ingested before T320 from the ledger.
+    let _ = sqlx::query(
+        "UPDATE vitals_entries SET source = (SELECT source_id FROM raw_reading_ledger WHERE vitals_entry_id = vitals_entries.id LIMIT 1) WHERE source IS NULL",
+    )
+    .execute(pool)
+    .await;
 
     sqlx::query(
         "CREATE TABLE IF NOT EXISTS alerts (
@@ -773,6 +786,7 @@ pub async fn create_vitals_entry(pool: &DbPool, entry: &VitalsEntry) -> anyhow::
     .bind(serde_json::to_string(&entry.sleep_quality)?)
     .bind(serde_json::to_string(&entry.custom_metrics)?)
     .bind(entry.notes.clone())
+    .bind(entry.source.clone())
     .execute(pool)
     .await?;
     Ok(())
@@ -792,7 +806,7 @@ pub async fn get_vitals_entries(
     filter: &VitalsEntryFilter,
 ) -> anyhow::Result<Vec<VitalsEntry>> {
     let mut query = String::from(
-        "SELECT id, user_id, timestamp, bp_systolic, bp_diastolic, heart_rate, weight, blood_glucose, temperature, spo2, hrv, sleep_quality, custom_metrics, notes FROM vitals_entries WHERE 1=1",
+        "SELECT id, user_id, timestamp, bp_systolic, bp_diastolic, heart_rate, weight, blood_glucose, temperature, spo2, hrv, sleep_quality, custom_metrics, notes, source FROM vitals_entries WHERE 1=1",
     );
     let mut bind_vars: Vec<String> = Vec::new();
 
@@ -1110,6 +1124,7 @@ fn row_to_vitals_entry(row: SqliteRow) -> VitalsEntry {
             .unwrap_or(None)
             .and_then(|s| serde_json::from_str(&s).ok()),
         notes: row.try_get::<Option<String>, _>("notes").unwrap_or(None),
+        source: row.try_get::<Option<String>, _>("source").unwrap_or(None),
     }
 }
 
@@ -1520,6 +1535,19 @@ pub async fn ingest_readings(
                 id_uuid
             }
             None => {
+                // T320/SC-054: every ingested row carries its source label —
+                // the registered device label when one exists, else the raw
+                // source id.
+                let src_row = sqlx::query("SELECT device_label FROM ingest_sources WHERE id = ?1")
+                    .bind(&source_id)
+                    .fetch_optional(pool)
+                    .await?;
+                let label = src_row
+                    .as_ref()
+                    .and_then(|r| r.try_get::<Option<String>, _>("device_label").ok())
+                    .flatten()
+                    .map(|l| l.trim().to_string())
+                    .filter(|l| !l.is_empty());
                 let entry = crate::models::VitalsEntry {
                     id: uuid::Uuid::new_v4(),
                     user_id: user_id.to_string(),
@@ -1539,6 +1567,7 @@ pub async fn ingest_readings(
                         Some(serde_json::Value::Object(custom.clone()))
                     },
                     notes: None,
+                    source: Some(label.unwrap_or_else(|| source_id.clone())),
                 };
                 create_vitals_entry(pool, &entry).await?;
                 entry.id
@@ -1624,7 +1653,7 @@ async fn scan_ingested_vitals_safety(
     let mut raised = 0;
     for id in entry_ids {
         let row = sqlx::query(
-            "SELECT id, user_id, timestamp, bp_systolic, bp_diastolic, heart_rate, weight, blood_glucose, temperature, spo2, hrv, sleep_quality, custom_metrics, notes FROM vitals_entries WHERE id = ?1",
+            "SELECT id, user_id, timestamp, bp_systolic, bp_diastolic, heart_rate, weight, blood_glucose, temperature, spo2, hrv, sleep_quality, custom_metrics, notes, source FROM vitals_entries WHERE id = ?1",
         )
         .bind(id.to_string())
         .fetch_optional(pool)

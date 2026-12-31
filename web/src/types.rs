@@ -61,11 +61,16 @@ impl HistoryEntry {
                 .into_iter()
                 .flatten()
                 .collect();
-                if parts.is_empty() {
-                    None
-                } else {
-                    Some(parts.join(" · "))
+                let mut detail = parts.join(" · ");
+                if let Some(s) = e
+                    .source
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    detail.push_str(&format!(" · from {}", s));
                 }
+                if detail.is_empty() {
             }
             HistoryEntry::Note(e) => {
                 // Sidebar rows have no other clue to a note's content; show a

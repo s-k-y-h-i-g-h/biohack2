@@ -24,6 +24,7 @@ fn make_vitals(hr: Option<i32>, sbp: Option<i32>, dbp: Option<i32>) -> VitalsEnt
         sleep_quality: None,
         custom_metrics: None,
         notes: None,
+        source: None,
     }
 }
 

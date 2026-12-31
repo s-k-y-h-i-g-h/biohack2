@@ -159,6 +159,7 @@ fn test_create_and_get_vitals_entry() {
         sleep_quality: None,
         custom_metrics: None,
         notes: None,
+        source: None,
     };
 
     create_vitals_entry(&entry).expect("should create vitals entry");
@@ -189,6 +190,7 @@ fn test_get_vitals_entries_sorted_descending() {
         sleep_quality: None,
         custom_metrics: None,
         notes: None,
+        source: None,
     };
 
     let later = VitalsEntry {
@@ -206,6 +208,7 @@ fn test_get_vitals_entries_sorted_descending() {
         sleep_quality: None,
         custom_metrics: None,
         notes: None,
+        source: None,
     };
 
     create_vitals_entry(&earlier).expect("should create entry");
@@ -306,6 +309,7 @@ fn test_vitals_filter_by_user_id() {
         sleep_quality: None,
         custom_metrics: None,
         notes: None,
+        source: None,
     };
 
     let user_b = VitalsEntry {
@@ -323,6 +327,7 @@ fn test_vitals_filter_by_user_id() {
         sleep_quality: None,
         custom_metrics: None,
         notes: None,
+        source: None,
     };
 
     create_vitals_entry(&user_a).expect("should create");
@@ -401,6 +406,7 @@ fn test_vitals_dashboard_uses_first_entry() {
             sleep_quality: None,
             custom_metrics: None,
             notes: None,
+            source: None,
         },
         VitalsEntry {
             id: Uuid::new_v4(),
@@ -417,6 +423,7 @@ fn test_vitals_dashboard_uses_first_entry() {
             sleep_quality: None,
             custom_metrics: None,
             notes: None,
+            source: None,
         },
     ];
 
@@ -474,6 +481,7 @@ fn test_safety_engine_hypertensive_urgency_detection() {
         sleep_quality: None,
         custom_metrics: None,
         notes: None,
+        source: None,
     };
 
     let result = run_safety_check(&entry, &[]);
@@ -515,6 +523,7 @@ fn test_safety_engine_normal_vitals_no_alert() {
         sleep_quality: None,
         custom_metrics: None,
         notes: None,
+        source: None,
     };
 
     let result = run_safety_check(&entry, &[]);
@@ -554,6 +563,7 @@ fn test_create_vitals_entry_triggers_safety_check() {
         sleep_quality: None,
         custom_metrics: None,
         notes: None,
+        source: None,
     };
 
     // This creates the vitals entry but currently does NOT run safety checks

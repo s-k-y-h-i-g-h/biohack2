@@ -122,6 +122,7 @@ async fn test_create_and_query_vitals(pool: DbPool) -> anyhow::Result<()> {
         sleep_quality: None,
         custom_metrics: None,
         notes: None,
+        source: None,
     };
 
     engine::db::create_vitals_entry(&pool, &entry).await?;

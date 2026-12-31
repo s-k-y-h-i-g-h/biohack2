@@ -74,7 +74,7 @@ storage path, T308 retention-for-retry at the caller edge. -->
 
 **Purpose**: The user always knows which device said what, and nothing is silently averaged.
 
-- [ ] T320 Surface `source` label on every ingested vitals row in the UI (SC-054)
+- [x] T320 Surface `source` label on every ingested vitals row in the UI (SC-054) — engine: vitals_entries.source column + ingest label resolution (device_label, source-id fallback) + ledger backfill + serde default passthrough + web row label + history detail; test_ingested_rows_carry_source_label green 2026-12-31
 - [ ] T321 Implement conflict detection: same metric, overlapping time, different sources → both shown, labelled
 - [ ] T322 Implement the conflict detail view: per-source value + timestamp + explicit "not merged" statement (B3/AC-2)
 - [ ] T323 Implement gap visibility: disconnected source renders as a gap, not a fill (B3/AC-3)

@@ -562,6 +562,7 @@ pub fn check_day_boundary_vectors() -> Vec<String> {
             sleep_quality: None,
             custom_metrics: None,
             notes: None,
+            source: None,
         }
     }
     let day = |d: u32, h: u32, mi: u32| Utc.with_ymd_and_hms(2026, 10, d, h, mi, 0).unwrap();
@@ -696,6 +697,7 @@ mod tests {
             sleep_quality: None,
             custom_metrics: None,
             notes: None,
+            source: None,
         }
     }
 
@@ -1087,6 +1089,7 @@ mod drift_tests {
             sleep_quality: None,
             custom_metrics: None,
             notes: None,
+            source: None,
         }
     }
 

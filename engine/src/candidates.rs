@@ -312,6 +312,7 @@ mod tests {
                 sleep_quality: None,
                 custom_metrics: None,
                 notes: None,
+                source: None,
             })
             .collect()
     }
