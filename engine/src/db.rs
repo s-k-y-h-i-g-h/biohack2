@@ -769,8 +769,8 @@ pub async fn delete_stack(pool: &DbPool, id: &Uuid) -> anyhow::Result<()> {
 
 pub async fn create_vitals_entry(pool: &DbPool, entry: &VitalsEntry) -> anyhow::Result<()> {
     sqlx::query(
-        "INSERT INTO vitals_entries (id, user_id, timestamp, bp_systolic, bp_diastolic, heart_rate, weight, blood_glucose, temperature, spo2, hrv, sleep_quality, custom_metrics, notes)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"
+        "INSERT INTO vitals_entries (id, user_id, timestamp, bp_systolic, bp_diastolic, heart_rate, weight, blood_glucose, temperature, spo2, hrv, sleep_quality, custom_metrics, notes, source)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)"
     )
     .bind(entry.id.to_string())
     .bind(&entry.user_id)
