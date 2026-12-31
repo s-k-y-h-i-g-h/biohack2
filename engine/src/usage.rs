@@ -106,7 +106,7 @@ pub fn usage_patterns(
         // Most recent entry first (timestamps can tie; stable order keeps the
         // first-seen display name then, which is deterministic for a given log).
         let mut sorted: Vec<&LogEntry> = members.clone();
-        sorted.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        sorted.sort_by_key(|a| std::cmp::Reverse(a.timestamp));
         let last = sorted[0];
         let last_dose = last.timestamp;
 
