@@ -64,7 +64,7 @@ storage path, T308 retention-for-retry at the caller edge. -->
 - [x] T316 Implement the sync-agent mode (watch inbox, ingest, report) runnable on the LAN host — `biohack2 sync-agent --inbox <dir> [--source <id>] [--user <u>] [--interval <secs>] [--once]`: reuses T311 Inbox::scan/mark_processed + the T315 ingest path; per-cycle report (ok/failed); file-level failures retried next cycle, record failures retained (FR-059); smoke-verified 2026-12-31 (cycle 1: 5 ingested / 2 vitals rows; cycle 2: clean — nothing new; .inbox-state.json keyed; clippy -D warnings + cargo test --workspace green)
 - [x] T317 Fixture tests: real-format sample files → expected `VitalsEntry` rows (no network, no device) (engine/tests/ingest_file_tests.rs: csv+json fixtures -> expected VitalsEntry rows, timezone+unit normalisation asserted; 3 tests green 2026-12-31)
 - [x] T318 Idempotency test on a real fixture re-ingested twice (SC-051) (SC-051: same fixture re-ingested = full no-op, duplicates_skipped=5; same file, green 2026-12-31)
-- [ ] T319 Test: a day of export data visible in the vitals dashboard in under 30 s offline (SC-050)
+- [x] T319 Test: a day of export data visible in the vitals dashboard in under 30 s offline (SC-050) — engine/tests/ingest_file_tests.rs: generated 2026-11-17 Europe/Kyiv day (288 heart_rate 5-min + 24 hrv:rmssd + 4 spo2 = 316 records) through the generic CSV contract; parse+ingest+dashboard query shows 288 merged moments newest-first, wall clock inside the 30 s budget; ingest_file_tests 4/4 green, engine suite rc=0, 2026-12-31
 
 **Checkpoint**: Export file → vitals in the app, offline, no account, idempotent.
 

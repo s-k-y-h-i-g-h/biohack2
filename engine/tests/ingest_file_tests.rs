@@ -1,4 +1,4 @@
-//! File-level ingest fixture tests — spec-004 T317/T318.
+//! File-level ingest fixture tests — spec-004 T317/T318/T319.
 //!
 //! Real-format sample files (`engine/tests/fixtures/`) run through the generic
 //! column contract (`parse_generic_csv` / `parse_generic_json`) into the
@@ -133,5 +133,93 @@ async fn test_csv_fixture_reingest_is_idempotent(pool: DbPool) -> anyhow::Result
 
     let rows = engine::db::get_vitals_entries(&pool, &VitalsEntryFilter::default()).await?;
     assert_eq!(rows.len(), 2, "re-ingest must not duplicate rows");
+    Ok(())
+}
+
+// ── T319 / SC-050: a day of export data visible in the vitals dashboard ─────
+// offline in under 30 s. The dashboard read path is `get_vitals_entries`
+// (user-scoped, date-ranged, newest first) — the same call the server vitals
+// endpoint serves. No network, no device: a generated day of watch-export
+// data through the generic column contract.
+
+/// One full local day (2026-11-17, Europe/Kyiv, +02:00) of watch-export data
+/// in the generic CSV column contract: heart_rate every 5 minutes (288
+/// records), hourly HRV rmssd (24), four SpO2 spot checks. Deterministic
+/// values; every hrv/spot moment coincides with a heart_rate moment, so the
+/// day merges into exactly 288 distinct vitals moments.
+fn day_export_csv() -> String {
+    let mut out = String::with_capacity(20 * 1024);
+    out.push_str("timestamp,metric,value,unit,timezone,definition,record_id\n");
+    for m in 0..288 {
+        let hh = m / 12;
+        let mm = (m % 12) * 5;
+        let hr = 55 + (m % 30); // 55-84 bpm: plausible resting-to-active
+        out.push_str(&format!(
+            "2026-11-17T{hh:02}:{mm:02}:00+02:00,heart_rate,{hr},bpm,Europe/Kyiv,instantaneous,hr-day-{m:03}\n"
+        ));
+    }
+    for h in 0..24 {
+        let hrv = 40 + (h % 12); // 40-51 ms rmssd
+        out.push_str(&format!(
+            "2026-11-17T{h:02}:00:00+02:00,hrv,{hrv},ms,Europe/Kyiv,rmssd,hrv-day-{h:02}\n"
+        ));
+    }
+    for (i, h) in [3, 9, 15, 21].into_iter().enumerate() {
+        out.push_str(&format!(
+            "2026-11-17T{h:02}:30:00+02:00,spo2,98,%,Europe/Kyiv,pulse_oximetry,ox-day-{i}\n"
+        ));
+    }
+    out
+}
+
+#[sqlx::test]
+async fn test_day_of_export_visible_in_vitals_under_30s(pool: DbPool) -> anyhow::Result<()> {
+    migrate(&pool).await?;
+    let csv = day_export_csv();
+
+    // SC-050 budget: export file -> visible in the vitals dashboard, offline.
+    let t0 = std::time::Instant::now();
+    let outcome = parse_generic_csv("watch-day", &csv, now());
+    assert!(
+        outcome.failures.is_empty(),
+        "unexpected parse failures: {:?}",
+        outcome.failures
+    );
+    assert_eq!(outcome.readings.len(), 316);
+
+    let rep = engine::db::ingest_readings(&pool, "u1", &outcome.readings).await?;
+    assert_eq!(rep.ingested, 316);
+    assert_eq!(rep.vitals_rows, 288, "288 distinct moments, each merged");
+    assert_eq!(
+        rep.custom_metrics, 0,
+        "hrv:rmssd and spo2 are native columns"
+    );
+    assert!(rep.quarantined.is_empty());
+
+    // The dashboard read path: one user, one UTC day spanning the local day
+    // (00:00+02:00 = 22:00Z the previous day), newest first.
+    let day = VitalsEntryFilter {
+        user_id: Some("u1".to_string()),
+        start_date: Some(utc("2026-11-6T22:00:00Z")),
+        end_date: Some(utc("2026-11-17T22:00:00Z")),
+    };
+    let rows = engine::db::get_vitals_entries(&pool, &day).await?;
+    let elapsed = t0.elapsed();
+
+    assert_eq!(rows.len(), 288, "every moment of the day is visible");
+    assert!(
+        rows.iter().all(|r| r.heart_rate.is_some()),
+        "no moment lost its heart_rate"
+    );
+    assert_eq!(
+        rows[0].timestamp,
+        utc("2026-11-17T21:55:00Z"),
+        "dashboard shows the newest moment first (23:55+02:00)"
+    );
+    assert!(
+        elapsed.as_secs() < 30,
+        "SC-050 budget blown: {:?} > 30 s",
+        elapsed
+    );
     Ok(())
 }
