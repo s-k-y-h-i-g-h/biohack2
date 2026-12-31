@@ -235,7 +235,7 @@ nav::-webkit-scrollbar {
 
 /* Cards */
 .form-section, .summary-stats, .vitals-form-section, .vitals-dashboard-section, 
-.notes-form-section, .notes-list-section, .stack-builder, .stack-list, .vitals-dashboard {
+.notes-form-section, .notes-list-section, .stack-builder, .stack-list, .vitals-dashboard, .vitals-conflicts-section {
   background-color: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -948,6 +948,57 @@ nav::-webkit-scrollbar {
   font-size: 11px;
   color: var(--cat-vitals);
   margin-left: 6px;
+}
+
+/* T322 conflict detail view (spec-004 B3/AC-2): per-source readings, never merged */
+.vitals-conflicts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.conflict-card {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--cat-vitals);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.conflict-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.conflict-metric {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.conflict-not-merged {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 0 0 8px;
+}
+
+.conflict-readings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.conflict-reading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.conflict-value {
+  font-size: 14px;
+  font-family: var(--font-mono);
+  color: var(--text-primary);
 }
 
 .note-text {

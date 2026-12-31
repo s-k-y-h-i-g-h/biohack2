@@ -1,8 +1,9 @@
-use crate::components::{VitalsDashboard, VitalsForm};
+use crate::components::{VitalsConflictView, VitalsDashboard, VitalsForm};
 use crate::state::db::{
     create_alert, create_vitals_entry, get_alerts, get_log_entries, get_vitals_entries,
 };
 use crate::state::store::AppContext;
+use engine::conflicts::{DEFAULT_CONFLICT_WINDOW_MINUTES, detect_vitals_conflicts};
 use engine::models::*;
 use engine::safety::{RecentSubstance, SafetyEngine};
 use leptos::prelude::*;
@@ -17,6 +18,13 @@ pub fn VitalsPage() -> impl IntoView {
     let recent_vitals = Signal::derive(move || {
         version.get(); // track
         get_vitals_entries(&Default::default()).unwrap_or_default()
+    });
+
+    // T322/AC-2: cross-source conflicts recompute from the same reactive
+    // vitals stream. The detail view shows each source's own value and
+    // states that conflicting readings are never merged (FR-056).
+    let conflicts = Signal::derive(move || {
+        detect_vitals_conflicts(&recent_vitals.get(), DEFAULT_CONFLICT_WINDOW_MINUTES)
     });
 
     // Reactive: re-reads unacknowledged alerts whenever version changes.
@@ -79,6 +87,9 @@ pub fn VitalsPage() -> impl IntoView {
                 </div>
                 <div class="vitals-dashboard-section">
                     <VitalsDashboard recent_vitals=recent_vitals />
+                </div>
+                <div class="vitals-conflicts-section">
+                    <VitalsConflictView conflicts=conflicts />
                 </div>
             </div>
         </div>
