@@ -15,6 +15,7 @@ use engine::ingest::{
     generic::{parse_generic_csv, parse_generic_json},
 };
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 #[derive(Parser)]
 #[command(name = "biohack2", version, about = "Local-first biohacker tracking")]
@@ -47,6 +48,24 @@ enum Command {
     },
     /// List retained ingest failures — newest first (FR-059)
     Failures,
+    /// Watch an inbox directory, ingest new export files, report (spec-004 T316)
+    SyncAgent {
+        /// Inbox directory wearable exports land in
+        #[arg(long)]
+        inbox: PathBuf,
+        /// Source id applied to every file (default: each file stem)
+        #[arg(long)]
+        source: Option<String>,
+        /// User the readings belong to
+        #[arg(long, default_value = "default")]
+        user: String,
+        /// Seconds between cycles (ignored with --once)
+        #[arg(long, default_value = "30")]
+        interval: u64,
+        /// Run exactly one cycle and exit
+        #[arg(long)]
+        once: bool,
+    },
 }
 
 #[tokio::main]
@@ -55,6 +74,13 @@ async fn main() -> Result<()> {
     match cli.command {
         Command::Ingest { file, source, user } => ingest(&cli.db, &file, source, &user).await,
         Command::Failures => failures(&cli.db).await,
+        Command::SyncAgent {
+            inbox,
+            source,
+            user,
+            interval,
+            once,
+        } => sync_agent(&cli.db, &inbox, source, &user, interval, once).await,
     }
 }
 
@@ -221,5 +247,64 @@ fn clip(s: &str) -> String {
         format!("{cut}…")
     } else {
         one_line
+    }
+}
+
+/// Sync-agent mode (spec-004 T316): watch an inbox directory, ingest every
+/// new export file, report per cycle. Builds on the T311 inbox watcher
+/// (Inbox::scan / mark_processed) and the T315 ingest path, so db-side
+/// idempotency (FR-051) keeps re-ingest safe.
+///
+/// A file is marked processed once its ingest pipeline completes — record
+/// level quarantines and retained failures are reported, not dropped
+/// (FR-059). A file-level failure (unreadable, empty, db error) leaves the
+/// file unprocessed so the next cycle retries it.
+async fn sync_agent(
+    db_path: &Path,
+    inbox_dir: &Path,
+    source: Option<String>,
+    user: &str,
+    interval: u64,
+    once: bool,
+) -> Result<()> {
+    let inbox = engine::ingest::inbox::Inbox::new(inbox_dir);
+    loop {
+        let fresh = inbox.scan()?;
+        if fresh.is_empty() {
+            println!("sync: inbox {} clean — nothing new", inbox_dir.display());
+        }
+        let mut ok = 0usize;
+        let mut failed = 0usize;
+        for file in &fresh {
+            println!("sync: processing {}", file.display());
+            let result = ingest(db_path, file, source.clone(), user).await;
+            match result {
+                Ok(()) => {
+                    ok += 1;
+                    if let Err(e) = inbox.mark_processed(file) {
+                        eprintln!(
+                            "sync: note: {} ingested but not marked — {e}",
+                            file.display()
+                        );
+                    }
+                }
+                Err(e) => {
+                    failed += 1;
+                    eprintln!("sync: FAILED {} — {e:#} (retry next cycle)", file.display());
+                }
+            }
+        }
+        if !fresh.is_empty() {
+            println!(
+                "sync cycle: {} file(s) — {} ingested, {} failed",
+                fresh.len(),
+                ok,
+                failed
+            );
+        }
+        if once {
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_secs(interval.max(1))).await;
     }
 }
