@@ -38,6 +38,9 @@ pub enum SourceKind {
 #[cfg(feature = "file-ingest")]
 pub mod generic;
 
+#[cfg(feature = "file-ingest")]
+pub mod inbox;
+
 /// A device/platform we ingest from. `id` is stable per device+platform,
 /// decided at the boundary that creates the source record.
 #[derive(Debug, Clone, Serialize, Deserialize)]

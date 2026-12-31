@@ -56,7 +56,7 @@ storage path, T308 retention-for-retry at the caller edge. -->
 **Purpose**: The route that works with no account, no network, no SDK.
 
 - [x] T310 Record the parser library decision in `research.md` (candidate `fitparser`) with **licence verified** before code — research.md §R2: fitparser 0.12.0 MIT, csv 1.4.0 Unlicense/MIT, both verified on crates.io 2026-11-18
-- [ ] T311 Implement the inbox watcher: a directory the agent scans for new export files
+- [x] T311 Implement the inbox watcher: a directory the agent scans for new export files -- `engine/src/ingest/inbox.rs` (feature `file-ingest`): `Inbox::scan` returns unprocessed files sorted (dotfiles/state file/dirs skipped; missing dir scans empty); `mark_processed` keys on name+len+mtime so a changed re-export is new again; corrupt/missing state reads as empty -- db idempotency (FR-051) keeps re-ingest safe; 5 tests, clippy clean
 - [ ] T312 Implement FIT parsing → `RawReading` set (HR, HRV, sleep stages, SpO₂, temperature, steps as available)
 - [x] T313 Implement CSV/JSON generic parsing with a documented column contract — `engine/src/ingest/generic.rs` (feature `file-ingest`): CSV/JSON → `Vec<RawReading>` + per-record `ParseFailure` with verbatim input; epoch s/ms disambiguation, never-guessed definitions, synthesised `fnv1a64` ids (research.md §R3/§R4). 7 new tests
 - [ ] T314 Implement per-vendor field mapping tables as **data** (device → metric + definition), not code branches
