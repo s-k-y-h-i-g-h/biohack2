@@ -13,6 +13,7 @@
 
 pub mod candidates;
 pub mod catalog;
+pub mod conflicts;
 pub mod dashboard;
 pub mod explain;
 pub mod food;

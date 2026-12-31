@@ -833,6 +833,20 @@ pub async fn get_vitals_entries(
     Ok(rows.into_iter().map(row_to_vitals_entry).collect())
 }
 
+/// spec-004 T321 / FR-056: vitals rows for `filter`, with cross-source
+/// conflicts surfaced (never merged). Thin wrapper over
+/// `conflicts::detect_vitals_conflicts` for callers that want the async path.
+pub async fn find_vitals_conflicts(
+    pool: &DbPool,
+    filter: &VitalsEntryFilter,
+    window_minutes: i64,
+) -> anyhow::Result<Vec<crate::conflicts::VitalsConflict>> {
+    let entries = get_vitals_entries(pool, filter).await?;
+    Ok(crate::conflicts::detect_vitals_conflicts(
+        &entries,
+        window_minutes,
+    ))
+}
 // ── Alert CRUD ────────────────────────────────────────────────────────────────
 
 pub async fn create_alert(pool: &DbPool, alert: &Alert) -> anyhow::Result<()> {
