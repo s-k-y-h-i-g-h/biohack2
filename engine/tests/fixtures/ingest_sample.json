@@ -1,0 +1,17 @@
+[
+  {
+    "timestamp": "2026-11-17T21:15:00Z",
+    "metric": "spo2",
+    "value": 98,
+    "unit": "%",
+    "definition": "pulse_oximetry",
+    "record_id": "ox-001"
+  },
+  {
+    "timestamp": "2026-11-17T21:15:00Z",
+    "metric": "skin_temperature",
+    "value": 34.2,
+    "unit": "degC",
+    "record_id": "st-001"
+  }
+]

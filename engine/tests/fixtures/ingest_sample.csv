@@ -1,0 +1,6 @@
+timestamp,metric,value,unit,timezone,definition,record_id
+2026-11-17T07:00:00+02:00,heart_rate,62,bpm,Europe/Kyiv,instantaneous,hr-001
+2026-11-17T07:00:00+02:00,bp_systolic,118,mmHg,Europe/Kyiv,korotkoff_1,bp-001
+2026-11-17T07:00:00+02:00,bp_diastolic,76,mmHg,Europe/Kyiv,korotkoff_5,bp-002
+2026-11-17T06:30:00+02:00,weight,150,lb,Europe/Kyiv,body_weight,wt-001
+2026-11-17T06:30:00+02:00,hrv,42,ms,Europe/Kyiv,rmssd,hrv-001

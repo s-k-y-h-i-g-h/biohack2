@@ -62,8 +62,8 @@ storage path, T308 retention-for-retry at the caller edge. -->
 - [ ] T314 Implement per-vendor field mapping tables as **data** (device → metric + definition), not code branches
 - [x] T315 Implement the CLI ingest command — `cli/src/main.rs` `biohack2 ingest <file.csv|.json> --source <id>`: counts (ingested/dupes/quarantined/custom/vitals), per-line parse failures with verbatim raw, ordinal-keyed retention cleared only on proven re-examination (research.md §R4b); smoke-verified incl. IANA zones, dedupe, retention lifecycle
 - [ ] T316 Implement the sync-agent mode (watch inbox, ingest, report) runnable on the LAN host
-- [ ] T317 Fixture tests: real-format sample files → expected `VitalsEntry` rows (no network, no device)
-- [ ] T318 Idempotency test on a real fixture re-ingested twice (SC-051)
+- [x] T317 Fixture tests: real-format sample files → expected `VitalsEntry` rows (no network, no device) (engine/tests/ingest_file_tests.rs: csv+json fixtures -> expected VitalsEntry rows, timezone+unit normalisation asserted; 3 tests green 2026-12-31)
+- [x] T318 Idempotency test on a real fixture re-ingested twice (SC-051) (SC-051: same fixture re-ingested = full no-op, duplicates_skipped=5; same file, green 2026-12-31)
 - [ ] T319 Test: a day of export data visible in the vitals dashboard in under 30 s offline (SC-050)
 
 **Checkpoint**: Export file → vitals in the app, offline, no account, idempotent.
