@@ -88,7 +88,7 @@ impl Inbox {
                 return Err(InboxError::Io {
                     context: format!("reading inbox dir {}", self.dir.display()),
                     source: e,
-                })
+                });
             }
         };
         let state = self.load_state();
@@ -256,10 +256,9 @@ mod tests {
         assert_eq!(inbox.scan().expect("scan"), vec![dir.join("a.csv")]);
         // Marking rewrites the state file into a valid document.
         inbox.mark_processed(&dir.join("a.csv")).expect("mark");
-        let state: InboxState = serde_json::from_str(
-            &fs::read_to_string(inbox.state_path()).expect("read state"),
-        )
-        .expect("state parses");
+        let state: InboxState =
+            serde_json::from_str(&fs::read_to_string(inbox.state_path()).expect("read state"))
+                .expect("state parses");
         assert_eq!(state.files.len(), 1);
         fs::remove_dir_all(&dir).expect("cleanup");
     }
