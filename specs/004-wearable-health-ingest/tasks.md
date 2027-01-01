@@ -77,7 +77,7 @@ storage path, T308 retention-for-retry at the caller edge. -->
 - [x] T320 Surface `source` label on every ingested vitals row in the UI (SC-054) — engine: vitals_entries.source column + ingest label resolution (device_label, source-id fallback) + ledger backfill + serde default passthrough + web row label + history detail; test_ingested_rows_carry_source_label green 2026-12-31
 - [x] T321 Implement conflict detection: same metric, overlapping time, different sources -> both shown, labelled - engine: conflicts.rs detect_vitals_conflicts (pure, anchored 12h window, FR-056 never-merged) + db::find_vitals_conflicts wrapper + 6 unit tests; row labelling already shipped in T320; detail view = T322
 - [x] T322 Implement the conflict detail view: per-source value + timestamp + explicit "not merged" statement (B3/AC-2)
-- [ ] T323 Implement gap visibility: disconnected source renders as a gap, not a fill (B3/AC-3)
+- [x] T323 Implement gap visibility: disconnected source renders as a gap, not a fill (B3/AC-3)
 - [ ] T324 Test: two sources, same night, both visible, no averaged value presented as truth
 
 **Checkpoint**: Multi-source data is legible as multi-source data.

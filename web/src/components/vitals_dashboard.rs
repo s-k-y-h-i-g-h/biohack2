@@ -17,6 +17,28 @@ pub fn VitalsDashboard(recent_vitals: Signal<Vec<VitalsEntry>>) -> impl IntoView
                 } else {
                     let latest = vitals[0].clone();
                     let recent: Vec<VitalsEntry> = vitals.iter().take(3).cloned().collect();
+                    // T323 / AC-3: per-source coverage — disconnected sources
+                    // render as explicit gaps, never a carried-forward fill.
+                    let coverage = engine::coverage::compute_coverage(
+                        &vitals,
+                        chrono::Utc::now(),
+                        engine::coverage::DEFAULT_STALE_AFTER_HOURS,
+                    );
+                    let gap_lines: Vec<String> = coverage
+                        .iter()
+                        .filter(|c| c.disconnected)
+                        .map(|c| {
+                            let label = c
+                                .source
+                                .clone()
+                                .unwrap_or_else(|| "manual rows".to_string());
+                            format!(
+                                "{}: no readings since {} — gap, not last value",
+                                label,
+                                c.last_seen.format("%Y-%m-%d %H:%M").to_string()
+                            )
+                        })
+                        .collect();
 
                     let bp = format!(
                         "{}/{}",
@@ -53,6 +75,11 @@ pub fn VitalsDashboard(recent_vitals: Signal<Vec<VitalsEntry>>) -> impl IntoView
                                         {src.map(|s| view! { <span class="vital-source">{s}</span> })}
                                     </div>
                                 }
+                            }).collect_view()}
+                        </div>
+                        <div class="vitals-gaps">
+                            {gap_lines.into_iter().map(|g| view! {
+                                <p class="vital-gap">"⚠ " {g}</p>
                             }).collect_view()}
                         </div>
                     }.into_any()
