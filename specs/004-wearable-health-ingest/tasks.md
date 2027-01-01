@@ -78,7 +78,7 @@ storage path, T308 retention-for-retry at the caller edge. -->
 - [x] T321 Implement conflict detection: same metric, overlapping time, different sources -> both shown, labelled - engine: conflicts.rs detect_vitals_conflicts (pure, anchored 12h window, FR-056 never-merged) + db::find_vitals_conflicts wrapper + 6 unit tests; row labelling already shipped in T320; detail view = T322
 - [x] T322 Implement the conflict detail view: per-source value + timestamp + explicit "not merged" statement (B3/AC-2)
 - [x] T323 Implement gap visibility: disconnected source renders as a gap, not a fill (B3/AC-3)
-- [ ] T324 Test: two sources, same night, both visible, no averaged value presented as truth
+- [x] T324 Test: two sources, same night, both visible, no averaged value presented as truth - engine/tests/vitals_conflict_tests.rs::test_two_sources_same_night_both_visible_never_averaged; storage + conflict surface both keep per-source verbatim values (61/58, never 59.5), merged=false (FR-056)
 
 **Checkpoint**: Multi-source data is legible as multi-source data.
 
