@@ -485,3 +485,99 @@ mod tests {
         assert!(out.failures[1].reason.contains("not a number"));
     }
 }
+
+// ── Vendor-mapped parsing (T314) ─────────────────────────────────────────────
+
+/// Resolve every reading's metric through the vendor field table (T314):
+/// a hit replaces the metric with the canonical name and fills definition
+/// and unit only where the file left them absent ("unspecified" / empty).
+/// Explicit columns always win; a miss changes nothing (never a guess).
+fn map_vendor_metrics(out: &mut ParseOutcome, vendor: &str) {
+    for r in &mut out.readings {
+        if let Some(row) = super::vendor_maps::lookup(vendor, &r.metric) {
+            r.metric = row.metric.to_string();
+            if r.metric_definition == "unspecified" {
+                r.metric_definition = row.definition.to_string();
+            }
+            if r.unit.is_empty() {
+                r.unit = row.unit.to_string();
+            }
+        }
+    }
+}
+
+/// [`parse_generic_csv`] plus vendor field-table resolution (T314).
+pub fn parse_generic_csv_mapped(
+    source_id: &str,
+    text: &str,
+    now: DateTime<Utc>,
+    vendor: &str,
+) -> ParseOutcome {
+    let mut out = parse_generic_csv(source_id, text, now);
+    map_vendor_metrics(&mut out, vendor);
+    out
+}
+
+/// [`parse_generic_json`] plus vendor field-table resolution (T314).
+pub fn parse_generic_json_mapped(
+    source_id: &str,
+    text: &str,
+    now: DateTime<Utc>,
+    vendor: &str,
+) -> ParseOutcome {
+    let mut out = parse_generic_json(source_id, text, now);
+    map_vendor_metrics(&mut out, vendor);
+    out
+}
+
+#[cfg(test)]
+mod vendor_mapped_tests {
+    use super::*;
+
+    fn now() -> DateTime<Utc> {
+        DateTime::parse_from_rfc3339("2026-11-18T12:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc)
+    }
+
+    #[test]
+    fn csv_vendor_hit_maps_metric_and_fills_definition_unit() {
+        let csv = "timestamp,metric,value\n2026-11-17T22:00:00Z,Heart Rate,62\n";
+        let out = parse_generic_csv_mapped("garmin-laptop", csv, now(), "garmin");
+        assert_eq!(out.failures.len(), 0);
+        assert_eq!(out.readings.len(), 1);
+        let r = &out.readings[0];
+        assert_eq!(r.metric, "heart_rate");
+        assert_eq!(r.unit, "bpm");
+        assert!(r.metric_definition.contains("Garmin"));
+    }
+
+    #[test]
+    fn explicit_columns_win_over_the_vendor_table() {
+        let csv = "timestamp,metric,value,unit,definition\n2026-11-17T22:00:00Z,heart_rate,62,ms,explicit def\n";
+        let out = parse_generic_csv_mapped("garmin-laptop", csv, now(), "garmin");
+        let r = &out.readings[0];
+        assert_eq!(r.unit, "ms");
+        assert_eq!(r.metric_definition, "explicit def");
+    }
+
+    #[test]
+    fn table_miss_passes_through_unchanged() {
+        let csv = "timestamp,metric,value\n2026-11-17T22:00:00Z,some_field,1\n";
+        let out = parse_generic_csv_mapped("garmin-laptop", csv, now(), "garmin");
+        let r = &out.readings[0];
+        assert_eq!(r.metric, "some_field");
+        assert_eq!(r.metric_definition, "unspecified");
+        assert_eq!(r.unit, "");
+    }
+
+    #[test]
+    fn json_vendor_mapping_maps_metric_and_unit() {
+        let json = "[{\"timestamp\":\"2026-11-17T22:00:00Z\",\"metric\":\"Resting Heart Rate\",\"value\":58}]";
+        let out = parse_generic_json_mapped("whoop-band", json, now(), "whoop");
+        assert_eq!(out.readings.len(), 1);
+        let r = &out.readings[0];
+        assert_eq!(r.metric, "resting_heart_rate");
+        assert_eq!(r.unit, "bpm");
+    }
+}

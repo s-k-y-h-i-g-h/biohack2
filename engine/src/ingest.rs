@@ -41,6 +41,10 @@ pub mod generic;
 #[cfg(feature = "file-ingest")]
 pub mod inbox;
 
+/// Per-vendor field mapping tables as data (T314).
+#[cfg(feature = "file-ingest")]
+pub mod vendor_maps;
+
 /// A device/platform we ingest from. `id` is stable per device+platform,
 /// decided at the boundary that creates the source record.
 #[derive(Debug, Clone, Serialize, Deserialize)]
