@@ -369,4 +369,70 @@ mod tests {
             "no overflow"
         );
     }
+    /// T336 / SC-053: a 24 h disconnect buffers every reading; the reconnect
+    /// drain delivers all of them in observed order -- no loss, no
+    /// duplication -- even though the sender re-read a window before
+    /// the reconnect (FR-051 dedup makes the replay a no-op).
+    #[sqlx::test]
+    async fn disconnect_24h_drains_in_order_no_loss_no_dupes(pool: DbPool) -> anyhow::Result<()> {
+        ensure_queue_table(&pool).await?;
+        // 24 h of outage: one reading per minute = 1440 readings, observed
+        // order == enqueue order (the sender appends as they accumulate).
+        let readings: Vec<RawReading> = (0..1440)
+            .map(|i| {
+                reading(
+                    "watch-1",
+                    &format!("rec-{i}"),
+                    &format!("2026-11-18T{:02}:{:02}:00Z", i / 60, i % 60),
+                )
+            })
+            .collect();
+        // The sender enqueues in waves during the outage (100 per cycle).
+        let mut enqueued = 0usize;
+        let mut dupes = 0usize;
+        for wave in readings.chunks(100) {
+            let rep = enqueue_readings(&pool, wave).await?;
+            enqueued += rep.enqueued;
+            dupes += rep.duplicates_skipped;
+        }
+        assert_eq!((enqueued, dupes), (1440, 0));
+        // Before reconnect the sender re-reads the last window; the unique
+        // (source_id, source_record_id) key must skip all 10 replays.
+        let replay = enqueue_readings(&pool, &readings[1430..]).await?;
+        assert_eq!((replay.enqueued, replay.duplicates_skipped), (0, 10));
+        // Reconnect: drain in <=500 batches, acking each with a full
+        // IngestReport (R8/R9). 1440 = 500 + 500 + 440 -> exactly 3 batches.
+        let mut delivered: Vec<String> = Vec::new();
+        let mut observed: Vec<i64> = Vec::new();
+        let mut batches = 0usize;
+        while queue_len(&pool).await? > 0 {
+            let batch = next_batch(&pool, MAX_BATCH_READINGS).await?;
+            assert!(!batch.is_empty(), "drain terminates");
+            assert!(batch.len() <= MAX_BATCH_READINGS, "R8 batch cap");
+            let report = IngestReport {
+                ingested: batch.len(),
+                ..Default::default()
+            };
+            let check = ack_batch(&pool, &batch, &report).await?;
+            assert_eq!(check.mismatch, None, "R9: full-batch ack reconciles");
+            delivered.extend(batch.iter().map(|q| q.reading.source_record_id.clone()));
+            observed.extend(batch.iter().map(|q| q.observed_ts));
+            batches += 1;
+            assert!(batches <= 3, "drain bounded");
+        }
+        assert_eq!(batches, 3, "R8: 500+500+440 batch split");
+        assert_eq!(delivered.len(), 1440, "SC-053: no loss across the outage");
+        let mut unique = delivered.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), 1440, "SC-053: no duplication");
+        for w in observed.windows(2) {
+            assert!(w[0] <= w[1], "SC-053: observed order preserved");
+        }
+        assert_eq!(delivered.first().map(String::as_str), Some("rec-0"));
+        assert_eq!(delivered.get(720).map(String::as_str), Some("rec-720"));
+        assert_eq!(delivered.last().map(String::as_str), Some("rec-1439"));
+        assert_eq!(queue_len(&pool).await?, 0);
+        Ok(())
+    }
 }
