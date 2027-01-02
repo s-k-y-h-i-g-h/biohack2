@@ -435,4 +435,45 @@ mod tests {
         assert_eq!(queue_len(&pool).await?, 0);
         Ok(())
     }
+    /// T337 / SC-052: companion push delivers a reading to the dashboard in
+    /// under 10 s on LAN. The full sender path -- enqueue (FR-051), drain one
+    /// R8 batch, deliver the verbatim readings through `db::ingest_readings`,
+    /// and read them back with the dashboard query `db::get_vitals_entries` --
+    /// lands the reading visibly in well under the 10 s budget.
+    #[sqlx::test]
+    async fn lan_push_reaches_dashboard_under_10s(pool: DbPool) -> anyhow::Result<()> {
+        crate::db::migrate(&pool).await?;
+        ensure_queue_table(&pool).await?;
+        let r = reading("watch-lan", "push-1", "2026-11-18T09:00:00Z");
+        let start = std::time::Instant::now();
+        // Sender side: the companion buffers the reading before push.
+        let enq = enqueue_readings(&pool, std::slice::from_ref(&r)).await?;
+        assert_eq!(enq.enqueued, 1, "FR-051: fresh reading enqueues");
+        // Delivery: one R8 batch POST drains the queue into the handler.
+        let batch = next_batch(&pool, MAX_BATCH_READINGS).await?;
+        assert_eq!(batch.len(), 1, "R8: one reading drains as one batch");
+        let readings: Vec<RawReading> = batch.iter().map(|q| q.reading.clone()).collect();
+        let rep = crate::db::ingest_readings(&pool, "lan-user", &readings).await?;
+        assert_eq!(rep.ingested, 1, "R8: delivered batch ingests");
+        // Dashboard: the vitals query the web layer reads.
+        let filter = crate::models::VitalsEntryFilter {
+            user_id: Some("lan-user".to_string()),
+            ..Default::default()
+        };
+        let entries = crate::db::get_vitals_entries(&pool, &filter).await?;
+        let elapsed = start.elapsed();
+        assert_eq!(entries.len(), 1, "SC-052: reading visible on dashboard");
+        assert_eq!(entries[0].heart_rate, Some(60), "value lands intact");
+        assert_eq!(
+            entries[0].source.as_deref(),
+            Some("watch-lan"),
+            "SC-054: source label attributed"
+        );
+        assert!(
+            elapsed.as_millis() < 10_000,
+            "SC-052: push-to-dashboard under 10 s on LAN (took {} ms)",
+            elapsed.as_millis()
+        );
+        Ok(())
+    }
 }

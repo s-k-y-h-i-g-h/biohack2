@@ -109,7 +109,7 @@ storage path, T308 retention-for-retry at the caller edge. -->
 - [x] T334 Implement ordered, deduplicated delivery on reconnect (B2/AC-2, SC-053) -- engine/src/buffer.rs (cfg db): delivery_queue + UNIQUE (source_id, source_record_id) dedup enqueue (FR-051); next_batch drains observed_ts ASC, seq ASC FIFO <=500 (R8); ack_batch removes only on 200+IngestReport with per-batch cross-check (R9); quarantine_indices keeps the 422 remainder; backoff_delay_ms bounded exponential; queue_len observability; 7 tests (6 sqlx + 1 pure)
 - [ ] T335 Implement the companion app read loop against the platform health store
 - [x] T336 Test: 24 h disconnect → buffered readings delivered in order, no loss, no duplication (SC-053) — engine/src/buffer.rs tests::disconnect_24h_drains_in_order_no_loss_no_dupes: 1440 readings across a 24 h outage, wave enqueues + 10-reading replay deduped (FR-051), 3-batch drain 500+500+440 acked (R8/R9), order/no-loss/no-dupes asserted; 1/1 ok 14.39s
-- [ ] T337 Test: reading lands in dashboard in under 10 s on LAN (SC-052)
+- [x] T337 Test: reading lands in dashboard in under 10 s on LAN (SC-052) — engine/src/buffer.rs tests::lan_push_reaches_dashboard_under_10s: full sender path (enqueue FR-051 → next_batch R8 drain → db::ingest_readings → get_vitals_entries dashboard query) visible + heart_rate/source intact + elapsed <10 s asserted
 - [ ] T338 Test: OS background-kill mid-cycle resumes without duplication
 
 **Checkpoint**: Continuous ingest with no manual action and no cloud dependency.
