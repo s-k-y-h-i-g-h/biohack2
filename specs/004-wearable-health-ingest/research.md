@@ -145,3 +145,34 @@ kinds — no new data model (SC-055 discipline).
 per FR-060. Unblocks T331 (Rust-Kotlin bridge decision, `uniffi` candidate —
 still open) and T332 (push API definition). T331 is the next gate for
 Rust-side work.
+
+## R7 — Rust↔Kotlin bridge decision (T331), licence verified — 2027-01-02
+
+**Decision**: `uniffi` (mozilla/uniffi-rs) is the Rust↔Kotlin bridge exposing
+the engine to the Android companion app (spec-004 open questions: engine
+exposed to Kotlin via a bridge, candidate uniffi). Kotlin calls generated
+bindings from a UDL describing the shared surface (RawReading types, ingest
+entry points, validation); no hand-written JNI.
+
+**Licence**: MPL-2.0, verified 2027-01-02 via GitHub API
+(`gh api repos/mozilla/uniffi-rs` → license.spdx_id = MPL-2.0). File-level
+weak copyleft: the obligation attaches to uniffi own files; our UDL and
+generated bindings are workspace files — compatible with the
+`MIT OR Apache-2.0` dual licence, no GPL exposure.
+
+**Maintenance**: active — 5,284 stars, last push 2026-12-31 (same API call).
+Mozilla-maintained; the de-facto standard Rust→Kotlin/Swift binding generator.
+
+**Why not the alternatives**:
+- Hand-written JNI — zero extra deps, but a manual binding surface per exposed
+  API with no typed contract; error-prone as the surface grows (Phase 5 and
+  vendor clients T339–T342 all land through it).
+- JSON-only over the LAN push API — covers T332 transport, but does not put
+  engine logic (validation, FR-056 conflict rules) on-device; the bridge
+  exists so Kotlin and Rust share one implementation, not two.
+- No Rust Health Connect client exists (verified 2026-10-11, recorded in R6)
+  — the bridge exposes our engine, not a platform SDK; uniffi needs none.
+
+**Gate status**: T331 complete — decision + licence recorded before code,
+per FR-060 discipline. Unblocks T332 (push API definition) and the T335
+read-loop binding surface.
