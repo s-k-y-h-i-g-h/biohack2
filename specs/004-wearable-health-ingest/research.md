@@ -110,3 +110,38 @@ sync API; a browser-local ingest path would need the ledger in IndexedDB with
 the same PK semantics. Deferred deliberately — file ingest ships through the
 native CLI/agent first (Phases 2–3 are native), so the WASM path has no
 consumer until companion push (Phase 5) needs browser-resident staging.
+
+## R6 — Android health-store access route (Phase 5 gate, FR-060) — 2027-01-02
+
+**Route (T330)**: Health Connect (`androidx.health.connect`) — the Android
+on-device health-data platform, successor to Google Fit. The companion app
+(T335 read loop) reads through the Health Connect client library, batches
+`RawReading`, and pushes to the server over the LAN pairing token (T332–T334).
+The read path never leaves the device: no cloud, no vendor account, no scraping.
+
+**Why not the alternatives**:
+- Google Fit REST API — deprecated, cloud/account-bound; fails local-first.
+- Vendor APIs (Oura, Whoop, Strava) — separate opt-in routes with their own
+  terms basis (T339–T341); not the default Android path.
+- Manual export (ZIP/CSV) — the Phase 2 basis already recorded (R1); Phase 5
+  companion push needs its own record, and this is it.
+
+**Terms basis (FR-060)**: the Health Connect client library is Apache 2.0
+(compatible, no copyleft). Data lives on-device under the user Android
+account; access is per-data-type runtime permission
+(`android.permission.health.READ_*`), user-granted and revocable at the OS
+level — consent is structural, not contractual. On-device reads need no
+cloud sign-in; the server side is plain HTTP (no SDK, no terms exposure).
+Platform support: Android 8.0+ (API 26) per the androidx client — verify the
+current support matrix at implementation (T331/T335).
+
+**Data-type mapping** (spec-004 signals): HeartRateRecord (HR) and
+HeartRateVariabilityRecord (HRV), SleepSessionRecord + SleepStageRecord
+(sleep stages), OxygenSaturationRecord (SpO2), BodyTemperatureRecord
+(temperature), StepCountRecord (steps). Each maps onto existing `RawReading`
+kinds — no new data model (SC-055 discipline).
+
+**Gate status**: T330 complete — route + terms basis documented before code,
+per FR-060. Unblocks T331 (Rust-Kotlin bridge decision, `uniffi` candidate —
+still open) and T332 (push API definition). T331 is the next gate for
+Rust-side work.
