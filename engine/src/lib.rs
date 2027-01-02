@@ -11,6 +11,11 @@
 //! glob never collides with `catalog::seed_catalog` (fn) vs `db::seed_catalog`
 //! (async fn) in WASM builds where `db` is absent.
 
+/// Sender-side delivery buffer (T334, R9) -- device SQLite queue for the
+/// companion push path; native only (the WASM bundle never pays for it).
+#[cfg(feature = "db")]
+pub mod buffer;
+
 pub mod candidates;
 pub mod catalog;
 pub mod conflicts;

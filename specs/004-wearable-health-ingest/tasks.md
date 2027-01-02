@@ -106,7 +106,7 @@ storage path, T308 retention-for-retry at the caller edge. -->
 - [x] T331 Record the Rust↔Kotlin bridge decision in `research.md` (candidate `uniffi`) with licence verified
 - [x] T332 Define the push API on the server: batched `RawReading` POST, auth by LAN pairing token, no cloud
 - [x] T333 Implement sender-side buffering: readings accumulate while biohack2 is unreachable — design: R9 (impl rides T334/T335)
-- [ ] T334 Implement ordered, deduplicated delivery on reconnect (B2/AC-2, SC-053)
+- [x] T334 Implement ordered, deduplicated delivery on reconnect (B2/AC-2, SC-053) -- engine/src/buffer.rs (cfg db): delivery_queue + UNIQUE (source_id, source_record_id) dedup enqueue (FR-051); next_batch drains observed_ts ASC, seq ASC FIFO <=500 (R8); ack_batch removes only on 200+IngestReport with per-batch cross-check (R9); quarantine_indices keeps the 422 remainder; backoff_delay_ms bounded exponential; queue_len observability; 7 tests (6 sqlx + 1 pure)
 - [ ] T335 Implement the companion app read loop against the platform health store
 - [ ] T336 Test: 24 h disconnect → buffered readings delivered in order, no loss, no duplication (SC-053)
 - [ ] T337 Test: reading lands in dashboard in under 10 s on LAN (SC-052)
