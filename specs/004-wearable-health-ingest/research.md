@@ -176,3 +176,58 @@ Mozilla-maintained; the de-facto standard Rust→Kotlin/Swift binding generator.
 **Gate status**: T331 complete — decision + licence recorded before code,
 per FR-060 discipline. Unblocks T332 (push API definition) and the T335
 read-loop binding surface.
+
+## R8 — LAN push API definition (T332) — 2027-01-02
+
+**Decision**: companion devices push readings over the LAN to one
+batched endpoint on biohack2-server, reusing the file-ingest pipeline
+end to end:
+
+- **Endpoint**: `POST /api/ingest/readings`. Body:
+  `{"readings": [RawReading, ...]}` — the same envelope shape
+  `ParseOutcome.readings` already produces for file ingest
+  (engine/src/ingest/generic.rs). `RawReading` is serde-derived, so
+  the wire format is the struct verbatim: source_id,
+  source_record_id, metric, metric_definition, value, unit,
+  observed_at, source_timezone, ingested_at, payload.
+- **Auth**: `Authorization: Bearer <pairing-token>` on this route
+  only. The token is issued by a one-time pairing handshake (server
+  displays it — QR/text in the dashboard, T335 surface), stored in
+  the DB, and replaced wholesale on re-pair; missing/stale token →
+  401 with no partial ingest. Other LAN routes stay unauthenticated
+  (single-user local app, DEFAULT_USER_ID): the device write path is
+  the one surface that needs identity.
+- **Batch cap**: 500 readings per request — one SQLite transaction
+  per batch over LAN RTT; larger sender buffers split client-side
+  (T333).
+- **Ack**: `200` + `IngestReport` verbatim (ingested,
+  duplicates_skipped, quarantined (id+reason), custom_metrics,
+  vitals_rows, safety_alerts). Structurally invalid entries → `422`
+  with a per-index reason list, nothing stored. `(source_id,
+  source_record_id)` is the idempotency key (FR-051): a replayed
+  batch is a no-op via the ledger (FR-052) — the no-duplication half
+  of SC-053.
+- **Handler path**: auth → envelope deserialize → `db::ingest_readings`
+  (existing: ledger dedup, timestamp quarantine T307, custom-metric
+  routing FR-055, conflict attribution FR-056, safety alerts FR-057)
+  → report. No new ingest logic: transport + auth around the
+  pipeline the CSV/JSON paths already prove.
+- **No cloud**: server already binds 0.0.0.0 for LAN reach
+  (server/src/main.rs); the token never leaves the LAN; offline
+  buffering and ordered replay are sender-side (T333/T334). Sender
+  replays in `observed_at` order; the server processes batch order as
+  given; dedup makes replay safe. SC-052 (reading → dashboard < 10 s
+  on LAN) is met by batch POST + immediate ingest — no polling
+  window.
+
+**Why not the alternatives**: reuse `/sync/push` — that is the
+one-time localStorage migration upsert keyed by entity id, not
+raw-reading ingest; merging would conflate migration semantics with
+ledger idempotency. Token in env/config file — re-pair leaves orphans
+and the secret sits outside the DB backup path; a DB-stored token
+rides existing export/backup and pairing state survives restarts.
+
+**Gate status**: T332 complete — contract recorded before code, per
+FR-060 discipline. Unblocks T333 (sender buffering against this
+contract), T334 (ordered, deduplicated delivery), T335 (pairing +
+push from the companion read loop).
