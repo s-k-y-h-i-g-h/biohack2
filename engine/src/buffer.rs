@@ -476,4 +476,68 @@ mod tests {
         );
         Ok(())
     }
+
+    /// T338 (SC-053): OS background-kill mid-cycle resumes without
+    /// duplication — the queue is durable (R9), an in-flight batch that
+    /// was never acked is redelivered, and the companion post-kill
+    /// re-read is a no-op enqueue (FR-051).
+    #[sqlx::test]
+    async fn os_kill_mid_cycle_resumes_without_duplication(pool: DbPool) -> anyhow::Result<()> {
+        ensure_queue_table(&pool).await?;
+        let readings: Vec<RawReading> = (0..5)
+            .map(|i| reading("watch-kill", &format!("rec-{i}"), &timed(i)))
+            .collect();
+        let enq = enqueue_readings(&pool, &readings).await?;
+        assert_eq!(enq.enqueued, 5, "FR-051: fresh readings enqueue");
+        // Cycle 1 dies mid-flight: a 2-reading batch is handed out but the
+        // OS kills the process before any ack — rows never leave the queue.
+        let in_flight = next_batch(&pool, 2).await?;
+        assert_eq!(in_flight.len(), 2);
+        drop(in_flight);
+        // Resume: the companion re-reads the health store (no-op enqueue),
+        // then pulls the next batch — the un-acked pair comes back first,
+        // in order, with no loss and no duplication.
+        let re_read = enqueue_readings(&pool, &readings).await?;
+        assert_eq!(
+            (re_read.enqueued, re_read.duplicates_skipped),
+            (0, 5),
+            "FR-051: post-kill re-read dedupes against the durable queue"
+        );
+        let resumed = next_batch(&pool, 2).await?;
+        let ids: Vec<&str> = resumed
+            .iter()
+            .map(|q| q.reading.source_record_id.as_str())
+            .collect();
+        assert_eq!(
+            ids,
+            vec!["rec-0", "rec-1"],
+            "R9: in-flight batch redelivered"
+        );
+        // Ack the redelivered batch, drain the remainder: no loss, in order.
+        let report = IngestReport {
+            ingested: 2,
+            ..Default::default()
+        };
+        let check = ack_batch(&pool, &resumed, &report).await?;
+        assert_eq!(check.mismatch, None);
+        let rest = next_batch(&pool, 500).await?;
+        assert_eq!(rest.len(), 3, "remainder drains after the redelivery");
+        let rest_ids: Vec<&str> = rest
+            .iter()
+            .map(|q| q.reading.source_record_id.as_str())
+            .collect();
+        assert_eq!(
+            rest_ids,
+            vec!["rec-2", "rec-3", "rec-4"],
+            "no loss, in order"
+        );
+        let report2 = IngestReport {
+            ingested: 3,
+            ..Default::default()
+        };
+        let check2 = ack_batch(&pool, &rest, &report2).await?;
+        assert_eq!(check2.mismatch, None);
+        assert_eq!(queue_len(&pool).await?, 0, "durable queue fully drained");
+        Ok(())
+    }
 }
