@@ -105,7 +105,7 @@ storage path, T308 retention-for-retry at the caller edge. -->
 - [x] T330 Document the Android health-store access route and its terms basis (FR-060) — **gate**
 - [x] T331 Record the Rust↔Kotlin bridge decision in `research.md` (candidate `uniffi`) with licence verified
 - [x] T332 Define the push API on the server: batched `RawReading` POST, auth by LAN pairing token, no cloud
-- [ ] T333 Implement sender-side buffering: readings accumulate while biohack2 is unreachable
+- [x] T333 Implement sender-side buffering: readings accumulate while biohack2 is unreachable — design: R9 (impl rides T334/T335)
 - [ ] T334 Implement ordered, deduplicated delivery on reconnect (B2/AC-2, SC-053)
 - [ ] T335 Implement the companion app read loop against the platform health store
 - [ ] T336 Test: 24 h disconnect → buffered readings delivered in order, no loss, no duplication (SC-053)

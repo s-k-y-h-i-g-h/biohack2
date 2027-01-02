@@ -231,3 +231,52 @@ rides existing export/backup and pairing state survives restarts.
 FR-060 discipline. Unblocks T333 (sender buffering against this
 contract), T334 (ordered, deduplicated delivery), T335 (pairing +
 push from the companion read loop).
+
+## R9 — Sender-side buffering (T333) — 2027-01-02
+
+**Decision**: the sender keeps a durable, ordered queue of `RawReading`s
+between the health-store read and a successful LAN push; readings
+accumulate while biohack2 is unreachable and drain in order on reconnect
+(R8 contract, SC-053):
+
+- **Persistence**: append-only queue in sender-local durable storage
+  (device SQLite; no cloud, FR-058). Each entry carries the idempotency
+  key `(source_id, source_record_id)` (FR-051): a re-read of the same
+  Health Connect record is a no-op enqueue; a replayed batch is a no-op
+  ingest via the ledger (FR-052). Queue state is storage, never memory —
+  survives app restart and OS background kill (T338).
+- **Ordering**: drain in `observed_at` order, ties broken by enqueue
+  sequence (FIFO). The server processes batch order as given (R8), so
+  sender-side ordering is what makes delivered order match observed
+  order. Batches split at the 500-reading cap (R8); one
+  `POST /api/ingest/readings` per batch.
+- **Drain protocol**: a batch leaves the queue only on `200` +
+  `IngestReport` (R8 ack). Timeout, 5xx, or network loss = unknown
+  state → replay the batch; ledger dedup makes replay safe. `422`
+  per-index reasons → quarantine the flagged indices, re-submit the
+  remainder (nothing was stored for the flagged ones).
+- **Backoff**: unreachable server → exponential backoff with jitter,
+  bounded. The read loop keeps enqueueing during backoff (T335); the
+  queue absorbs the gap — T336: 24 h disconnect → ordered delivery, no
+  loss, no duplication (SC-053).
+- **Ack cross-check**: `ingested + duplicates_skipped + quarantined`
+  reconciled against batch size per batch; a mismatch is logged, never
+  silently dropped.
+- **Placement**: buffer semantics in the engine crate (Rust), exposed
+  through the uniffi UDL surface (R7) — one implementation of the
+  ordering/dedup rules, testable without a device; Kotlin calls
+  enqueue/drain through generated bindings.
+
+**Why not the alternatives**: in-memory queue — dies on background kill
+(T338), fails the no-loss half of SC-053. Server-side pull (devices
+registered, server polls) — needs inbound reachability and device
+discovery on the LAN; push keeps the device the initiator (R8) and the
+pairing-token model unchanged. Per-reading POST — RTT per reading
+instead of per 500-batch; SC-052 (< 10 s) would still hold, but
+batching matches the one-SQLite-transaction-per-batch server model
+(R8).
+
+**Gate status**: T333 complete — buffering contract recorded against
+R8 before code, per FR-060 discipline. Unblocks T334 (ordered,
+deduplicated delivery — the drain protocol above is its spec) and T335
+(the read loop enqueues into this buffer). T336/T338 test against it.
